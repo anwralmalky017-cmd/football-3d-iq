@@ -103,10 +103,111 @@ function headCanvas(face) {
   return c;
 }
 
+// GLB head (Head, Eyes, HairCap meshes) shared by every player. Null until setHeadModel succeeds;
+// the sphere head is the fallback.
+export const HEAD_SCALE = 1.3;
+let headGeos = null;
+let frontBox = null;
+
+// Moves the three parts into one shared frame (head centre at the origin, face towards +z).
+export function setHeadModel(geos) {
+  if (headGeos) return true;
+  if (!geos || !geos.Head || !geos.Eyes || !geos.HairCap) return false;
+  for (const k of ['Head', 'Eyes', 'HairCap']) geos[k].translate(0, 0.0237, -0.00935);
+  headGeos = geos;
+  frontBox = frontUvBox(geos.Head);
+  return true;
+}
+
+export function hasHeadModel() {
+  return !!headGeos;
+}
+
+// Bounds of the front of the head (normal facing +z): model x/y range and the matching UV range.
+function frontUvBox(geo) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+  const b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, u0: 1e9, u1: -1e9, v0: 1e9, v1: -1e9 };
+  for (let i = 0; i < pos.count; i++) {
+    if (nor.getZ(i) < 0.8) continue;
+    const x = pos.getX(i), y = pos.getY(i), u = uv.getX(i), v = uv.getY(i);
+    b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x);
+    b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y);
+    b.u0 = Math.min(b.u0, u); b.u1 = Math.max(b.u1, u);
+    b.v0 = Math.min(b.v0, v); b.v1 = Math.max(b.v1, v);
+  }
+  return b;
+}
+
+// Skin texture for the GLB head: paints brows, nose, mouth, beard and freckles into the front UV area.
+function headFaceCanvas(face) {
+  const W = 512;
+  const c = canvas(W, W);
+  const ctx = c.getContext('2d');
+  const b = frontBox;
+  const s = (b.u1 - b.u0) * W / (b.x1 - b.x0); // pixels per model unit
+  const px = (x) => b.u0 * W + (x - b.x0) * s;
+  const py = (y) => (1 - b.v0) * W - (y - b.y0) * (b.v1 - b.v0) * W / (b.y1 - b.y0);
+  ctx.fillStyle = face.skin;
+  ctx.fillRect(0, 0, W, W);
+  const eyeY = 0.052, eyeX = 0.027, mY = eyeY - 0.1;
+  if (face.beard && face.beard !== 'none') {
+    ctx.fillStyle = face.beardColor || face.hairColor;
+    ctx.globalAlpha = face.beard === 'stubble' ? 0.4 : 0.92;
+    ctx.beginPath();
+    if (face.beard === 'moustache') {
+      ctx.ellipse(px(0), py(mY + 0.018), 0.03 * s, 0.008 * s, 0, 0, Math.PI * 2);
+    } else {
+      const chin = face.beard === 'goatee' ? -0.15 : -0.128;
+      ctx.moveTo(px(-0.05), py(eyeY - 0.03));
+      ctx.quadraticCurveTo(px(0), py(chin), px(0.05), py(eyeY - 0.03));
+      ctx.quadraticCurveTo(px(0.03), py(mY + 0.01), px(0), py(mY + 0.012));
+      ctx.quadraticCurveTo(px(-0.03), py(mY + 0.01), px(-0.05), py(eyeY - 0.03));
+    }
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = 'rgba(30,20,15,0.9)';
+  ctx.lineWidth = Math.max(2, 0.009 * s * face.browThick);
+  for (const sg of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(px(sg * eyeX - 0.02), py(eyeY + 0.03));
+    ctx.quadraticCurveTo(px(sg * eyeX), py(eyeY + 0.052), px(sg * eyeX + 0.02), py(eyeY + 0.036));
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(70,35,20,0.45)';
+  ctx.lineWidth = Math.max(1.5, 0.004 * s);
+  ctx.beginPath();
+  ctx.moveTo(px(0), py(eyeY - 0.02));
+  ctx.quadraticCurveTo(px(0.006 * face.noseW), py(eyeY - 0.06), px(0.009 * face.noseW), py(eyeY - 0.068));
+  ctx.quadraticCurveTo(px(0), py(eyeY - 0.074), px(-0.009 * face.noseW), py(eyeY - 0.068));
+  ctx.stroke();
+  ctx.strokeStyle = '#5a2320';
+  ctx.lineWidth = Math.max(2, 0.006 * s);
+  ctx.beginPath();
+  const mW = 0.03 * face.mouthW;
+  ctx.moveTo(px(-mW), py(mY));
+  ctx.quadraticCurveTo(px(0), py(mY - face.smile * 0.012), px(mW), py(mY));
+  ctx.stroke();
+  if (face.freckles) {
+    ctx.fillStyle = 'rgba(120,60,30,0.55)';
+    for (let i = 0; i < 9; i++) {
+      const fx = (((i * 37) % 17) - 8) * 0.0045, fy = eyeY - 0.03 + (((i * 23) % 9) - 1) * 0.0045;
+      ctx.beginPath(); ctx.arc(px(fx), py(fy), 0.0035 * s, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  return c;
+}
+
+const skinMats = new WeakMap();
+function skinMaterial(tex) {
+  if (!skinMats.has(tex)) skinMats.set(tex, new THREE.MeshLambertMaterial({ map: tex }));
+  return skinMats.get(tex);
+}
+
 export function faceTexture(face) {
-  const key = 'face:' + JSON.stringify(face);
+  const key = (headGeos ? 'glb:' : 'sphere:') + JSON.stringify(face);
   if (texCache.has(key)) return texCache.get(key);
-  const t = new THREE.CanvasTexture(headCanvas(face));
+  const t = new THREE.CanvasTexture(headGeos ? headFaceCanvas(face) : headCanvas(face));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 2;
   texCache.set(key, t);
@@ -177,6 +278,38 @@ function part(w, h, d, material) {
   return m;
 }
 
+// Head group in body space: GLB parts (skin, eyes, hair, glasses) when loaded, else the sphere head.
+export function buildHeadGroup(face, faceTex) {
+  const g = new THREE.Group();
+  if (!headGeos) {
+    const head = new THREE.Mesh(sphereGeo, new THREE.MeshLambertMaterial({ map: faceTex }));
+    head.scale.set(0.155, 0.17, 0.155);
+    head.castShadow = true;
+    g.add(head);
+    g.position.set(0, 1.66, 0);
+    return g;
+  }
+  g.position.set(0, 1.72, 0);
+  g.scale.setScalar(HEAD_SCALE);
+  g.add(new THREE.Mesh(headGeos.Head, skinMaterial(faceTex)));
+  g.add(new THREE.Mesh(headGeos.Eyes, mat(face.eyeColor)));
+  if (face.hairStyle !== 'bald') {
+    const hair = new THREE.Mesh(headGeos.HairCap, mat(face.hairColor));
+    if (face.hairStyle === 'afro' || face.hairStyle === 'curly') hair.scale.setScalar(1.14);
+    g.add(hair);
+  }
+  if (face.glasses) {
+    const rim = new THREE.TorusGeometry(0.02, 0.0035, 6, 16);
+    for (const s of [-1, 1]) {
+      const r = new THREE.Mesh(rim, mat('#202020'));
+      r.position.set(s * 0.027, 0.052, 0.105);
+      g.add(r);
+    }
+  }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
 // Build a humanoid rig for one player. kit is the team or goalkeeper kit.
 export function buildHuman(p, kit, faceTex) {
   const root = new THREE.Group();
@@ -188,10 +321,7 @@ export function buildHuman(p, kit, faceTex) {
   const socks = mat(kit.socks);
   const skin = mat(p.data.face.skin);
   const boot = mat('#151515');
-  const head = new THREE.Mesh(sphereGeo, new THREE.MeshLambertMaterial({ map: faceTex }));
-  head.scale.set(0.155, 0.17, 0.155);
-  head.position.set(0, 1.66, 0);
-  head.castShadow = true;
+  const head = buildHeadGroup(p.data.face, faceTex);
   model.add(head);
   const hips = new THREE.Group(); hips.position.set(0, 0.92, 0); model.add(hips);
   const pelvis = part(0.38, 0.22, 0.24, shorts); pelvis.position.set(0, 0.03, 0); hips.add(pelvis);

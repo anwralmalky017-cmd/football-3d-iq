@@ -50,6 +50,7 @@ export function createView(canvas, opts = {}) {
   let match = null;
   let camX = 0, camZ = 0, camTarget = new THREE.Vector3();
   let frameAvg = 16, slowT = 0, fastT = 0, lastW = 0, lastH = 0;
+  let camMode = opts.camera === 'close' ? 'close' : 'broadcast';
 
   function applyQuality() {
     const q = QUALITY[level];
@@ -113,13 +114,23 @@ export function createView(canvas, opts = {}) {
     if (!match) return;
     const b = match.ball;
     const tx = Math.max(-HL + 12, Math.min(HL - 12, b.x * 0.8));
-    const tz = Math.max(-HW + 4, Math.min(HW - 4, b.z * 0.35));
+    const tz = Math.max(-HW + 4, Math.min(HW - 4, b.z * (camMode === 'close' ? 0.9 : 0.35)));
     const k = 1 - Math.exp(-dt * 2.6);
     camX += (tx - camX) * k;
     camZ += (tz - camZ) * k;
-    camera.position.set(camX * 0.9, 13 + Math.abs(camX) * 0.03, (HW + 21) - Math.abs(camZ) * 0.05);
-    camTarget.set(camX, 0.8, camZ);
+    if (camMode === 'close') {
+      // Close camera: low dolly behind the ball from the near touchline, so faces are readable.
+      camera.position.set(camX, 4.2, camZ + 9.5);
+      camTarget.set(camX, 1.1, camZ - 1);
+    } else {
+      camera.position.set(camX * 0.9, 13 + Math.abs(camX) * 0.03, (HW + 21) - Math.abs(camZ) * 0.05);
+      camTarget.set(camX, 0.8, camZ);
+    }
     camera.lookAt(camTarget);
+  }
+
+  function setCamera(mode) {
+    camMode = mode === 'close' ? 'close' : 'broadcast';
   }
 
   // Draw one frame. m: match. dt: seconds since last frame. t: total seconds.
@@ -145,7 +156,7 @@ export function createView(canvas, opts = {}) {
   }
 
   return {
-    render, setMatch, setQuality, resize, scene, camera,
+    render, setMatch, setQuality, setCamera, resize, scene, camera,
     get quality() { return level; },
     dispose() { clearRigs(); renderer.dispose(); },
     stadium,

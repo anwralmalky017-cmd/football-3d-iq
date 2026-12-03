@@ -6,6 +6,7 @@ import { createControls } from '../input/controls.js';
 import { lineFor } from '../sim/commentary.js';
 import { sfx, crowd, stopCrowd, unlock } from '../core/audio.js';
 import { el, button, panel, clear } from '../ui/dom.js';
+import { portrait } from '../render/portrait.js';
 
 const DT = 1 / 60;
 
@@ -16,7 +17,7 @@ export class MatchController {
     this.cfg = opts.cfg;
     this.teams = opts.cfg.teams;
     this.match = new Match(opts.cfg);
-    this.view = createView(opts.canvas, { quality: opts.quality, teams: this.teams });
+    this.view = createView(opts.canvas, { quality: opts.quality, teams: this.teams, camera: opts.camera });
     this.view.setMatch(this.match, this.teams);
     this.root = opts.root;
     this.sound = opts.sound !== false;
@@ -55,6 +56,25 @@ export class MatchController {
     h.append(this.hudScore, this.hudClock, this.hudBanner, this.hudComm, this.pauseBtn);
     this.root.appendChild(h);
     this.hud = h;
+    this.goalCard = el('div', 'goal-card');
+    this.goalCardT = 0;
+    this.root.appendChild(this.goalCard);
+  }
+
+  // Close-up card for the scorer: face, name and team, shown for a few seconds.
+  showGoalCard(idx) {
+    const p = idx >= 0 ? this.match.players[idx] : null;
+    if (!p || !p.data) return;
+    const team = this.teams[p.team];
+    const kit = p.role === 'GK' ? team.gk : team.kit;
+    clear(this.goalCard);
+    this.goalCard.appendChild(portrait(p.data.face, kit, 112));
+    const info = el('div', 'goal-info');
+    info.appendChild(el('span', 'goal-name', `${p.data.number} ${p.data.name}`));
+    info.appendChild(el('span', 'goal-team', team.name));
+    this.goalCard.appendChild(info);
+    this.goalCardT = 3.2;
+    this.goalCard.classList.add('show');
   }
 
   say(text) {
@@ -145,6 +165,7 @@ export class MatchController {
         if (this.sound) crowd(1);
         this.crowdT = 4;
         this.showBanner(e.ownGoal ? 'هدف بالخطأ' : 'هدف!', 2.2);
+        this.showGoalCard(e.scorer ?? e.player);
         this.say(lineFor('goal', { scorer: this.name(e.scorer ?? e.player), team: this.teamName(e.team), ownGoal: e.ownGoal, penalty: e.penalty }));
         break;
       }
@@ -368,6 +389,10 @@ export class MatchController {
       this.hudBanner.classList.toggle('show', this.banner.t > 0);
     } else {
       this.hudBanner.classList.remove('show');
+    }
+    if (this.goalCardT > 0) {
+      this.goalCardT -= dt;
+      if (this.goalCardT <= 0) this.goalCard.classList.remove('show');
     }
     this.controls.show(this.state === 'live' || this.state === 'shootout');
     this.hud.classList.toggle('hidden', this.state === 'end');

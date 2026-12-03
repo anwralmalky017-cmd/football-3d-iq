@@ -1,7 +1,7 @@
 // Saved progress and settings. Uses localStorage when it works; falls back to memory (e.g. private mode).
 const KEY = 'football3d-iq:v1';
 const DEFAULT = {
-  settings: { difficulty: 'normal', formation: '4-4-2', quality: 'auto', sound: true, halfLength: 180 },
+  settings: { difficulty: 'normal', formation: '4-4-2', quality: 'auto', sound: true, halfLength: 180, camera: 'broadcast' },
   coins: 0,
   levels: {},
   record: { played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0 },

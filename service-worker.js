@@ -1,6 +1,6 @@
 // Offline cache for the game. Cache-first for same-origin files; the list below is precached on install.
 // Bump CACHE when any shipped file changes so phones pick up the new version.
-const CACHE = 'football3d-iq-v2';
+const CACHE = 'football3d-iq-v3';
 const BASE = self.registration.scope;
 const FILES = [
   'index.html',
@@ -18,7 +18,9 @@ const FILES = [
   'js/game/controller.js',
   'js/game/lineup.js',
   'js/input/controls.js',
+  'js/render/glb.js',
   'js/render/people.js',
+  'js/render/portrait.js',
   'js/render/stadium.js',
   'js/render/view.js',
   'js/sim/ai.js',
@@ -34,6 +36,7 @@ const FILES = [
   'sounds/whistle.mp3',
   'sounds/kick.mp3',
   'sounds/goal.mp3',
+  'models/head.glb',
 ];
 
 self.addEventListener('install', (event) => {

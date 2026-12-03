@@ -1,7 +1,7 @@
 // Menu screens in Arabic (RTL): home, team and settings, lineup, result. Each screen is built into #app.
 import { TEAM_DEFS, FORMATION_NAMES, DIFFICULTY, squadFor } from '../data/teams.js';
 import { pickLineup } from '../game/lineup.js';
-import { portraitCanvas } from '../render/people.js';
+import { portrait } from '../render/portrait.js';
 import { el, button, clear } from './dom.js';
 
 const DIFF_LABEL = { easy: 'سهل', normal: 'متوسط', hard: 'صعب' };
@@ -14,7 +14,7 @@ const STAT_LABEL = [
 function badge(team, size = 96) {
   const squad = squadFor(team.id);
   const p = squad.find((x) => x.pos === 'FW') || squad[0];
-  const c = portraitCanvas(p.face, team.kit, size);
+  const c = portrait(p.face, team.kit, size);
   c.className = 'badge';
   return c;
 }
@@ -90,7 +90,7 @@ export function lineupPreview(app, ctx, human, opp, formation) {
   const grid = el('div', 'xi');
   for (const p of xi) {
     const cell = el('div', 'xi-cell');
-    const c = portraitCanvas(p.face, human.kit, 56);
+    const c = portrait(p.face, human.kit, 56);
     cell.appendChild(c);
     cell.appendChild(el('span', '', `${p.number} ${p.name}`));
     grid.appendChild(cell);
@@ -113,6 +113,7 @@ export function settingsScreen(app, ctx) {
     ['الصعوبة', Object.keys(DIFFICULTY), (v) => DIFF_LABEL[v], 'difficulty'],
     ['الصوت', ['on', 'off'], (v) => (v === 'on' ? 'تشغيل' : 'إيقاف'), 'sound'],
     ['الجودة', ['auto', 'high', 'mid', 'low'], (v) => QUALITY_LABEL[v], 'quality'],
+    ['الكاميرا', ['broadcast', 'close'], (v) => (v === 'close' ? 'قريبة' : 'عامة'), 'camera'],
     ['مدة الشوط', ['120', '180', '240'], (v) => `${v / 60} دقيقة`, 'halfLength'],
   ];
   for (const [label, values, fmt, key] of groups) {

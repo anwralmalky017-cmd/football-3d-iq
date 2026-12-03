@@ -102,3 +102,12 @@ table.stats td:first-child { text-align: right; }
   .screen-title { font-size: 20px; margin: 4px 0 8px; }
   .xi-cell canvas { width: 40px; height: 40px; }
 }
+
+/* Goal card: scorer close-up, shown for a few seconds after a goal */
+.goal-card { position: absolute; top: 74px; left: 10px; display: none; align-items: center; gap: 8px; background: rgba(0,0,0,.72); border-radius: 12px; padding: 6px 12px 6px 6px; color: #fff; direction: ltr; }
+.goal-card.show { display: flex; animation: pop .35s ease-out; }
+.goal-card canvas { width: 84px; height: 84px; border-radius: 50%; }
+.goal-info { display: flex; flex-direction: column; text-align: left; }
+.goal-name { font-size: 18px; font-weight: bold; }
+.goal-team { font-size: 13px; opacity: .85; }
+@keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }

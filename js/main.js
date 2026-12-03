@@ -6,6 +6,8 @@ import { loadState, saveState } from './core/storage.js';
 import { setEnabled } from './core/audio.js';
 import { el, clear } from './ui/dom.js';
 import { homeScreen, teamScreen, settingsScreen, resultScreen } from './ui/screens.js';
+import { loadGlb } from './render/glb.js';
+import { setHeadModel } from './render/people.js';
 
 const appEl = document.getElementById('app');
 const gameEl = document.getElementById('game');
@@ -14,6 +16,8 @@ const overlay = document.getElementById('overlay');
 
 const state = loadState();
 setEnabled(state.settings.sound);
+// Face model for players and portraits; the game falls back to a plain head if it cannot load.
+loadGlb('./models/head.glb').then((geos) => setHeadModel(geos)).catch(() => false);
 
 const toastEl = el('div', 'toast hidden');
 document.body.appendChild(toastEl);
@@ -90,6 +94,7 @@ function startMatch(pick) {
       root: overlay,
       cfg,
       quality: state.settings.quality === 'auto' ? 'mid' : state.settings.quality,
+      camera: state.settings.camera,
       sound: state.settings.sound,
       onFinish: (r) => finishMatch(r),
       onExit: () => endMatchUi(),
