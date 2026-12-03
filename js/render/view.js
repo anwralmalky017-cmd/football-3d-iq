@@ -2,10 +2,12 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { HL, HW } from '../sim/constants.js';
 import { buildStadium } from './stadium.js';
+
+const _v = new THREE.Vector3();
 import { buildHuman, animateHuman, faceTexture, ballMesh } from './people.js';
 
 const QUALITY = {
-  high: { pixel: 2, shadows: true, shadowSize: 2048, pitchRes: 'high', aa: true },
+  high: { pixel: 1.75, shadows: true, shadowSize: 2048, pitchRes: 'high', aa: true },
   mid: { pixel: 1.5, shadows: true, shadowSize: 1024, pitchRes: 'low', aa: false },
   low: { pixel: 1, shadows: false, shadowSize: 512, pitchRes: 'low', aa: false },
 };
@@ -129,6 +131,18 @@ export function createView(canvas, opts = {}) {
     camera.lookAt(camTarget);
   }
 
+  // World point to CSS pixels on the canvas, for HTML labels over players.
+  function project(x, y, z, out) {
+    camera.updateMatrixWorld();
+    _v.set(x, y, z).project(camera);
+    const w = canvas.clientWidth || 844, h = canvas.clientHeight || 390;
+    const o = out || { x: 0, y: 0, visible: false };
+    o.x = (_v.x * 0.5 + 0.5) * w;
+    o.y = (-_v.y * 0.5 + 0.5) * h;
+    o.visible = _v.z > -1 && _v.z < 1;
+    return o;
+  }
+
   function setCamera(mode) {
     camMode = mode === 'close' ? 'close' : 'broadcast';
   }
@@ -156,7 +170,7 @@ export function createView(canvas, opts = {}) {
   }
 
   return {
-    render, setMatch, setQuality, setCamera, resize, scene, camera,
+    render, setMatch, setQuality, setCamera, resize, scene, camera, project,
     get quality() { return level; },
     dispose() { clearRigs(); renderer.dispose(); },
     stadium,

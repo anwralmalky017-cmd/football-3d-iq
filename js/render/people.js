@@ -105,7 +105,7 @@ function headCanvas(face) {
 
 // GLB head (Head, Eyes, HairCap meshes) shared by every player. Null until setHeadModel succeeds;
 // the sphere head is the fallback.
-export const HEAD_SCALE = 1.3;
+export const HEAD_SCALE = 1.5;
 let headGeos = null;
 let frontBox = null;
 
@@ -271,10 +271,10 @@ function mat(color, extra) {
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 const sphereGeo = new THREE.SphereGeometry(1, 16, 12);
 
-function part(w, h, d, material) {
+function part(w, h, d, material, shadow = true) {
   const m = new THREE.Mesh(boxGeo, material);
   m.scale.set(w, h, d);
-  m.castShadow = true;
+  m.castShadow = shadow;
   return m;
 }
 
@@ -329,22 +329,22 @@ export function buildHuman(p, kit, faceTex) {
   const legs = {};
   for (const s of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(s * 0.1, 0.92, 0); model.add(hip);
-    const thigh = part(0.16, 0.42, 0.17, shorts); thigh.position.set(0, -0.21, 0); hip.add(thigh);
+    const thigh = part(0.16, 0.42, 0.17, shorts, false); thigh.position.set(0, -0.21, 0); hip.add(thigh);
     const knee = new THREE.Group(); knee.position.set(0, -0.42, 0); hip.add(knee);
-    const shin = part(0.13, 0.4, 0.14, socks); shin.position.set(0, -0.2, 0); knee.add(shin);
-    const bt = part(0.15, 0.1, 0.25, boot); bt.position.set(0, -0.44, 0.05); knee.add(bt);
+    const shin = part(0.13, 0.4, 0.14, socks, false); shin.position.set(0, -0.2, 0); knee.add(shin);
+    const bt = part(0.15, 0.1, 0.25, boot, false); bt.position.set(0, -0.44, 0.05); knee.add(bt);
     legs[s] = { hip, knee };
   }
   const arms = {};
   for (const s of [-1, 1]) {
     const sh = new THREE.Group(); sh.position.set(s * 0.29, 1.38, 0); model.add(sh);
-    const up = part(0.12, 0.34, 0.12, shirt); up.position.set(0, -0.17, 0); sh.add(up);
+    const up = part(0.12, 0.34, 0.12, shirt, false); up.position.set(0, -0.17, 0); sh.add(up);
     const fa = new THREE.Group(); fa.position.set(0, -0.34, 0); sh.add(fa);
-    const low = part(0.1, 0.3, 0.1, skin); low.position.set(0, -0.15, 0); fa.add(low);
+    const low = part(0.1, 0.3, 0.1, skin, false); low.position.set(0, -0.15, 0); fa.add(low);
     arms[s] = { sh, fa };
   }
   root.userData = { model, head, hips, torso, legs, arms, phase: Math.random() * 6, lastState: '', shirtMat: shirt, kitTex };
-  root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  root.traverse((o) => { if (o.isMesh && o.castShadow !== false) o.castShadow = true; });
   return root;
 }
 

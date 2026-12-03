@@ -36,6 +36,7 @@ export class Match {
     this.phaseT = 0;
     this.restart = null;
     this.endPending = false;
+    this.shootoutMode = false;
     this.penLive = null;
     this.events = [];
     this.actions = [];
@@ -757,6 +758,7 @@ export class Match {
     this.phaseT = 0;
     this.penLive = { outcome, team: taker.team, taker: taker.idx, timer: 0 };
     this.stats[taker.team].shots++;
+    if (outcome !== 'miss') this.stats[taker.team].onTarget++;
     this.kickBall(taker, goalX, tz, { kind: 'shot', power, aimY: ty, noError: true });
     this.emit('penalty', { team: taker.team, player: taker.idx, outcome });
     void r;
@@ -851,11 +853,14 @@ export class Match {
     }
     // Clock runs during restarts and play.
     if (this.mode === 'match') {
-      this.clock -= dt;
-      if (this.clock <= 0) {
-        this.clock = 0;
-        if (this.phase === 'goal') this.endPending = true;
-        else { this.endHalf(); return; }
+      // The clock is frozen while a penalty restart is pending, so a penalty awarded at the final whistle is still taken.
+      if (!this.shootoutMode && !(this.restart && this.restart.penalty)) {
+        this.clock -= dt;
+        if (this.clock <= 0) {
+          this.clock = 0;
+          if (this.phase === 'goal') this.endPending = true;
+          else { this.endHalf(); return; }
+        }
       }
     } else {
       this.trainingLeft -= dt;
@@ -880,6 +885,13 @@ export class Match {
       this.emit('fulltime', { score: this.score.slice() });
     }
     this.endPending = false;
+    this.restart = null;
+  }
+
+  // Penalty shootout after a tied knockout: the clock stays stopped for the rest of the match.
+  beginShootout() {
+    this.shootoutMode = true;
+    this.clock = 0;
     this.restart = null;
   }
 
@@ -1269,6 +1281,7 @@ export class Match {
       if (Math.abs(zc) < POST_Z && yc < GOAL_H) {
         const gk = this.players[defTeam * 11];
         const shooterTeam = b.lastTouchTeam;
+        if (shooterTeam === attTeam && this.phase === 'play') this.stats[attTeam].onTarget++;
         if (shooterTeam === attTeam && !gk.removed && this.phase === 'play') {
           const reach = 1.4 + gk.attrs.gk / 100 * 1.3 + (gk.human ? 0 : 0.2);
           const dGk = Math.hypot(gk.x - edge, gk.z - zc);

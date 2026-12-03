@@ -1,6 +1,6 @@
 // Offline cache for the game. Cache-first for same-origin files; the list below is precached on install.
 // Bump CACHE when any shipped file changes so phones pick up the new version.
-const CACHE = 'football3d-iq-v3';
+const CACHE = 'football3d-iq-v4';
 const BASE = self.registration.scope;
 const FILES = [
   'index.html',

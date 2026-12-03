@@ -98,6 +98,49 @@ function tex(canvas, repeat) {
   return t;
 }
 
+// Merge static meshes that share a material and shadow flags into one draw call each.
+// The pitch is kept separate (it has its own texture and is the only large mesh).
+function mergeStatic(group, keep) {
+  group.updateMatrixWorld(true);
+  const buckets = new Map();
+  for (const child of [...group.children]) {
+    if (!child.isMesh || child === keep) continue;
+    const key = child.material.uuid + '|' + child.castShadow + '|' + child.receiveShadow;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(child);
+  }
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    const pos = [], nrm = [], uv = [], index = [];
+    let base = 0;
+    for (const mesh of list) {
+      const g = mesh.geometry.clone();
+      g.applyMatrix4(mesh.matrixWorld);
+      const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) {
+        pos.push(p.getX(i), p.getY(i), p.getZ(i));
+        if (n) nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+        if (t) uv.push(t.getX(i), t.getY(i));
+      }
+      if (g.index) for (let i = 0; i < g.index.count; i++) index.push(g.index.getX(i) + base);
+      else for (let i = 0; i < p.count; i++) index.push(base + i);
+      base += p.count;
+      g.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (nrm.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    if (uv.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(base < 65536 ? new THREE.Uint16BufferAttribute(index, 1) : new THREE.Uint32BufferAttribute(index, 1));
+    const first = list[0];
+    const merged = new THREE.Mesh(geo, first.material);
+    merged.castShadow = first.castShadow;
+    merged.receiveShadow = first.receiveShadow;
+    for (const mesh of list) { group.remove(mesh); mesh.geometry.dispose(); }
+    group.add(merged);
+  }
+}
+
 // Build the stadium into the scene. quality: { shadows, pitchRes }.
 export function buildStadium(scene, quality) {
   const group = new THREE.Group();
@@ -185,6 +228,7 @@ export function buildStadium(scene, quality) {
     lamp.position.set(x * (HL + 22), 35, z * (HW + 20));
     group.add(lamp);
   }
+  mergeStatic(group, pitch);
   scene.add(group);
   return { group, pitch };
 }

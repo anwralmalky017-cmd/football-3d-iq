@@ -19,6 +19,7 @@ export function createControls(root, onButton) {
   zone.appendChild(base);
   root.appendChild(zone);
   const R = 56;
+  const DEAD = 0.16;
   let pid = null, ox = 0, oy = 0;
   const setKnob = (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
   const moveTo = (x, y) => {
@@ -26,9 +27,13 @@ export function createControls(root, onButton) {
     const len = Math.hypot(dx, dy);
     if (len > R) { dx = (dx / len) * R; dy = (dy / len) * R; }
     setKnob(dx, dy);
-    const mx = dx / R, mz = dy / R;
-    state.mx = Math.abs(mx) < 0.12 ? 0 : mx;
-    state.mz = Math.abs(mz) < 0.12 ? 0 : mz;
+    // Radial dead zone: a small thumb wobble gives no movement, and the rest is rescaled to 0..1
+    // so diagonals feel the same as straight directions.
+    const r = Math.hypot(dx, dy) / R;
+    if (r < DEAD) { state.mx = 0; state.mz = 0; return; }
+    const k = (r - DEAD) / (1 - DEAD) / r;
+    state.mx = (dx / R) * k;
+    state.mz = (dy / R) * k;
   };
   const stickEnd = (e) => {
     if (e.pointerId !== pid) return;

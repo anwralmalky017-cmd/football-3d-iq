@@ -56,6 +56,21 @@ export class MatchController {
     h.append(this.hudScore, this.hudClock, this.hudBanner, this.hudComm, this.pauseBtn);
     this.root.appendChild(h);
     this.hud = h;
+    // Controlled-player helpers: small face badge, nameplate over the player, pass target ring, possession bar.
+    this.faceBadge = el('div', 'hud-face');
+    this.nameplate = el('div', 'nameplate');
+    this.passMark = el('div', 'pass-mark');
+    this.possBar = el('div', 'hud-poss');
+    this.possA = el('div', 'poss-a');
+    this.possB = el('div', 'poss-b');
+    this.possBar.append(this.possA, this.possB);
+    h.append(this.faceBadge, this.possBar, this.nameplate, this.passMark);
+    this.badgeIdx = -2;
+    this.nameIdx = -2;
+    this.poss = [0, 0];
+    this.projP = { x: 0, y: 0, visible: false };
+    this.projT = { x: 0, y: 0, visible: false };
+    this.txt = { score: '', clock: '' };
     this.goalCard = el('div', 'goal-card');
     this.goalCardT = 0;
     this.root.appendChild(this.goalCard);
@@ -340,6 +355,7 @@ export class MatchController {
     this.kicks = [0, 0];
     this.shootTaken = 0;
     this.order = [this.takerOrder(0), this.takerOrder(1)];
+    this.match.beginShootout();
     this.say('ركلات الترجيح');
     this.nextPenalty();
   }
@@ -372,16 +388,66 @@ export class MatchController {
     else this.match.buttonUp(name);
   }
 
+  // Face badge, nameplate, pass target ring and possession bar for the controlled player.
+  updateOverlays(dt) {
+    const m = this.match;
+    const live = this.state === 'live' || this.state === 'shootout';
+    const hp = m.humanIdx >= 0 ? m.players[m.humanIdx] : null;
+    const show = live && hp && hp.data && !this.shootout;
+    this.faceBadge.style.display = hp && hp.data ? '' : 'none';
+    this.nameplate.style.display = show ? '' : 'none';
+    this.passMark.style.display = 'none';
+    if (hp && hp.data && m.humanIdx !== this.badgeIdx) {
+      this.badgeIdx = m.humanIdx;
+      const team = this.teams[hp.team];
+      clear(this.faceBadge);
+      this.faceBadge.appendChild(portrait(hp.data.face, hp.role === 'GK' ? team.gk : team.kit, 44));
+    }
+    if (show) {
+      if (m.humanIdx !== this.nameIdx) {
+        this.nameIdx = m.humanIdx;
+        this.nameplate.textContent = `${hp.data.number} ${hp.data.name}`;
+      }
+      const p = this.view.project(hp.x, 3.3, hp.z, this.projP);
+      this.nameplate.style.display = p.visible ? '' : 'none';
+      this.nameplate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+      // Ring on the team-mate a pass would go to, so the player can see where the ball will go.
+      if (m.ball.owner === m.humanIdx) {
+        const t = m.findPassTarget(hp, m.input.mx, m.input.mz);
+        if (t) {
+          const q = this.view.project(t.x, 0.1, t.z, this.projT);
+          this.passMark.style.display = q.visible ? '' : 'none';
+          this.passMark.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px) translate(-50%, -50%)`;
+        }
+      }
+    }
+    if (live && !this.shootout && m.ball.owner >= 0) {
+      const ot = m.players[m.ball.owner].team;
+      this.poss[ot] += dt;
+    }
+    const tot = this.poss[0] + this.poss[1];
+    const pa = tot > 0 ? (this.poss[0] / tot) * 100 : 50;
+    this.possA.style.width = pa.toFixed(1) + '%';
+    this.possB.style.width = (100 - pa).toFixed(1) + '%';
+    this.possA.style.background = this.teams[0].kit.shirt;
+    this.possB.style.background = this.teams[1].kit.shirt;
+  }
+
   updateHud(dt) {
     const m = this.match;
     const a = this.teamName(0), b = this.teamName(1);
+    let score, clock;
     if (this.shootout) {
-      this.hudScore.textContent = `${a} ${this.regScore[0]} - ${this.regScore[1]} ${b}   |   الترجيح ${this.pens[0]} - ${this.pens[1]}`;
-      this.hudClock.textContent = 'ركلات الترجيح';
+      score = `${a} ${this.regScore[0]} - ${this.regScore[1]} ${b}   |   الترجيح ${this.pens[0]} - ${this.pens[1]}`;
+      clock = 'ركلات الترجيح';
     } else {
-      this.hudScore.textContent = `${a}  ${m.score[0]} - ${m.score[1]}  ${b}`;
-      this.hudClock.textContent = m.mode === 'match' ? `${m.displayMinute()}'` : '';
+      score = `${a}  ${m.score[0]} - ${m.score[1]}  ${b}`;
+      clock = m.mode === 'match' ? `${m.displayMinute()}'` : '';
     }
+    // Only touch the DOM when the text changes; this runs every frame.
+    if (this.txt.score !== score) { this.txt.score = score; this.hudScore.textContent = score; }
+    if (this.txt.clock !== clock) { this.txt.clock = clock; this.hudClock.textContent = clock; }
+    this.updateOverlays(dt);
     this.pauseBtn.style.display = this.shootout || this.state !== 'live' ? 'none' : '';
     if (this.banner.t > 0) {
       this.banner.t -= dt;
