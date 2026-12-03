@@ -115,19 +115,26 @@ export function createView(canvas, opts = {}) {
   function updateCamera(dt) {
     if (!match) return;
     const b = match.ball;
-    const tx = Math.max(-HL + 12, Math.min(HL - 12, b.x * 0.8));
-    const tz = Math.max(-HW + 4, Math.min(HW - 4, b.z * (camMode === 'close' ? 0.9 : 0.35)));
-    const k = 1 - Math.exp(-dt * 2.6);
+    // Look-ahead: aim a little in front of the ball's direction of travel so the play has room to develop.
+    const ahead = camMode === 'close' ? 0.25 : 0.7;
+    const tx = Math.max(-HL + 12, Math.min(HL - 12, b.x * 0.8 + b.vx * ahead));
+    const tz = Math.max(-HW + 4, Math.min(HW - 4, b.z * (camMode === 'close' ? 0.9 : 0.4) + b.vz * ahead * 0.6));
+    // Smoothed follow: position eases a little slower than the look target so the shot does not jerk.
+    const k = 1 - Math.exp(-dt * 2.2);
     camX += (tx - camX) * k;
     camZ += (tz - camZ) * k;
     if (camMode === 'close') {
       // Close camera: low dolly behind the ball from the near touchline, so faces are readable.
       camera.position.set(camX, 4.2, camZ + 9.5);
-      camTarget.set(camX, 1.1, camZ - 1);
+      camTarget.set(camX, 1.3, camZ - 1);
     } else {
-      camera.position.set(camX * 0.9, 13 + Math.abs(camX) * 0.03, (HW + 21) - Math.abs(camZ) * 0.05);
-      camTarget.set(camX, 0.8, camZ);
+      // Broadcast: lower and closer than before, with a shallower downward angle (less top-down tilt).
+      // Narrower lens and a stand-side position: the players are drawn at roughly twice the size of the old view.
+      camera.position.set(camX * 0.9, 7.5 + Math.abs(camX) * 0.02, (HW + 5) - Math.abs(camZ) * 0.05);
+      camTarget.set(camX, 1.2, camZ);
     }
+    const fovWant = camMode === 'close' ? 42 : 34;
+    if (camera.fov !== fovWant) { camera.fov = fovWant; camera.updateProjectionMatrix(); }
     camera.lookAt(camTarget);
   }
 

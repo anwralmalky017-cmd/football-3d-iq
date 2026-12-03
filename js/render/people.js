@@ -216,19 +216,26 @@ export function faceTexture(face) {
 
 // Shirt, shorts and socks texture. Number is printed on the body; the pattern follows the kit.
 function kitCanvas(kit, number) {
-  const c = canvas(128, 128);
+  const c = canvas(256, 256);
   const ctx = c.getContext('2d');
   ctx.fillStyle = kit.shirt;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, 256, 256);
   ctx.fillStyle = kit.trim;
-  if (kit.pattern === 'stripes') { for (let x = 0; x < 128; x += 32) ctx.fillRect(x + 8, 0, 14, 128); }
-  if (kit.pattern === 'halves') ctx.fillRect(0, 0, 64, 128);
-  if (kit.pattern === 'hoops') { for (let y = 20; y < 128; y += 36) ctx.fillRect(0, y, 128, 12); }
-  ctx.fillStyle = kit.number;
-  ctx.font = 'bold 70px Arial, sans-serif';
+  if (kit.pattern === 'stripes') { for (let x = 0; x < 256; x += 64) ctx.fillRect(x + 16, 0, 28, 256); }
+  if (kit.pattern === 'halves') ctx.fillRect(0, 0, 128, 256);
+  if (kit.pattern === 'hoops') { for (let y = 40; y < 256; y += 72) ctx.fillRect(0, y, 256, 24); }
+  // Big number with an outline in the trim colour so it reads at phone size.
+  const txt = String(number);
+  const size = txt.length > 1 ? 150 : 200;
+  ctx.font = 'bold ' + size + 'px Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(number), 64, 66);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size * 0.12;
+  ctx.strokeStyle = kit.trim === kit.number ? kit.shirt : kit.trim;
+  ctx.strokeText(txt, 128, 136);
+  ctx.fillStyle = kit.number;
+  ctx.fillText(txt, 128, 136);
   return c;
 }
 
@@ -310,12 +317,16 @@ export function buildHeadGroup(face, faceTex) {
   return g;
 }
 
+export const PLAYER_SCALE = 1.4;
+
 // Build a humanoid rig for one player. kit is the team or goalkeeper kit.
 export function buildHuman(p, kit, faceTex) {
   const root = new THREE.Group();
   const model = new THREE.Group();
   root.add(model);
   const kitTex = kitTexture(kit, p.data ? p.data.number : 1);
+  // Players are drawn PLAYER_SCALE times bigger than the physics body so they read on a phone.
+  model.scale.setScalar(PLAYER_SCALE);
   const shirt = new THREE.MeshLambertMaterial({ map: kitTex });
   const shorts = mat(kit.shorts);
   const socks = mat(kit.socks);

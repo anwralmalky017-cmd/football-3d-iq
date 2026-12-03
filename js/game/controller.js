@@ -408,7 +408,7 @@ export class MatchController {
         this.nameIdx = m.humanIdx;
         this.nameplate.textContent = `${hp.data.number} ${hp.data.name}`;
       }
-      const p = this.view.project(hp.x, 3.3, hp.z, this.projP);
+      const p = this.view.project(hp.x, 3.9, hp.z, this.projP);
       this.nameplate.style.display = p.visible ? '' : 'none';
       this.nameplate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
       // Ring on the team-mate a pass would go to, so the player can see where the ball will go.
