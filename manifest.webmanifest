@@ -1,0 +1,16 @@
+{
+  "name": "كرة القدم ثلاثية الأبعاد",
+  "short_name": "كرة القدم 3D",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b3d1e",
+  "theme_color": "#0b3d1e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
